@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Jumper - Versión Robot Final con Sonido</title>
+    <style>
+        body { margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; background: #0a0a0a; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        
+        #juego-container {
+            position: relative;
+            width: 350px; height: 550px;
+            background: #0f172a;
+            border: 4px solid #38bdf8;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+        }
+
+        /* --- ESTILO DEL ROBOT --- */
+        #jugador {
+            position: absolute;
+            width: 32px; height: 38px;
+            background: #334155; 
+            border: 2px solid #fff;
+            border-radius: 6px;
+            z-index: 10;
+            box-shadow: 0 4px 0 #1e293b;
+        }
+
+        .visor {
+            position: absolute; top: 8px; left: 4px;
+            width: 20px; height: 8px; background: #000;
+            border-radius: 10px; overflow: hidden; border: 1px solid #38bdf8;
+        }
+        .visor::after {
+            content: ''; position: absolute; width: 5px; height: 100%;
+            background: #38bdf8; box-shadow: 0 0 10px #38bdf8;
+            animation: escaner 1.5s linear infinite;
+        }
+
+        .antena {
+            position: absolute; top: -12px; left: 14px;
+            width: 2px; height: 12px; background: #fff;
+        }
+        .antena::after {
+            content: ''; position: absolute; top: -4px; left: -2px;
+            width: 6px; height: 6px; background: #f472b6;
+            border-radius: 50%; box-shadow: 0 0 8px #f472b6;
+        }
+
+        .brazo-izq, .brazo-der {
+            position: absolute; width: 6px; height: 15px;
+            background: #475569; border: 1px solid #fff; top: 12px;
+        }
+        .brazo-izq { left: -7px; border-radius: 4px 0 0 4px; }
+        .brazo-der { right: -7px; border-radius: 0 4px 4px 0; }
+
+        .propulsor {
+            position: absolute; bottom: -12px; left: 8px;
+            width: 16px; height: 12px; background: #f59e0b;
+            border-radius: 0 0 10px 10px; filter: blur(1px);
+            display: none;
+        }
+
+        /* --- PLATAFORMAS Y UI --- */
+        .plataforma {
+            position: absolute; width: 75px; height: 12px;
+            background: #38bdf8; border-radius: 10px;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+            z-index: 5;
+        }
+
+        #ui { position: absolute; top: 15px; left: 15px; color: #fff; z-index: 100; }
+        #score-val { font-size: 24px; font-weight: bold; color: #38bdf8; }
+        #record-val { font-size: 12px; color: #94a3b8; }
+        
+        .pantalla-overlay {
+            position: absolute; inset: 0;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 200; color: white; text-align: center;
+        }
+
+        h1 { font-size: 40px; margin: 0; color: #38bdf8; text-shadow: 0 0 10px #38bdf8; }
+        h2 { font-size: 30px; margin: 0; color: #ff4757; text-shadow: 0 0 10px #ff4757; }
+
+        button {
+            padding: 15px 40px; font-size: 20px; font-weight: bold;
+            background: #38bdf8; color: #0f172a;
+            border: none; border-radius: 50px; cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .oculto { display: none !important; }
+
+        @keyframes escaner { from { left: -5px; } to { left: 25px; } }
+        @keyframes flama { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.8); } }
+    </style>
+</head>
+<body>
+
+    <audio id="snd-jump" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" preload="auto"></audio>
+    <audio id="snd-turbo" src="https://assets.mixkit.co/active_storage/sfx/2895/2895-preview.mp3" preload="auto"></audio>
+    <audio id="snd-over" src="https://assets.mixkit.co/active_storage/sfx/253/253-preview.mp3" preload="auto"></audio>
+
+    <div id="juego-container">
+        <div id="ui">
+            <div id="score-val">0</div>
+            <div id="record-val">RÉCORD: 0</div>
+        </div>
+
+        <div id="jugador">
+            <div class="antena"></div>
+            <div class="visor"></div>
+            <div class="brazo-izq"></div>
+            <div class="brazo-der"></div>
+            <div class="propulsor" id="fuego"></div>
+        </div>
+
+        <div id="pantalla-inicio" class="pantalla-overlay">
+            <h1>ROBO<br>ROBOT</h1>
+            <p style="color: #94a3b8; margin-top:15px;">[A] [D] MOVERSE<br>MANTENER [ESPACIO] SALTO TURBO</p>
+            <p id="high-score-init" style="color: #f472b6; margin-top:10px;"></p>
+            <button id="btn-start">INICIAR MISIÓN</button>
+        </div>
+
+        <div id="pantalla-gameover" class="pantalla-overlay oculto">
+            <h2>MISIÓN<br>FALLIDA</h2>
+            <p style="font-size: 20px; margin-top:10px;">PUNTOS: <span id="score-final" style="color:#ff4757;">0</span></p>
+            <p style="color: #ffeb3b;">RÉCORD: <span id="record-final">0</span></p>
+            <button id="btn-reiniciar">REINTENTAR</button>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('juego-container');
+        const player = document.getElementById('jugador');
+        const btnStart = document.getElementById('btn-start');
+        const btnReiniciar = document.getElementById('btn-reiniciar');
+        const pantallaInicio = document.getElementById('pantalla-inicio');
+        const pantallaGameOver = document.getElementById('pantalla-gameover');
+        
+        const txtScoreUI = document.getElementById('score-val');
+        const txtRecordUI = document.getElementById('record-val');
+        const txtScoreFinal = document.getElementById('score-final');
+        const txtRecordFinal = document.getElementById('record-final');
+        const fuego = document.getElementById('fuego');
+
+        // Referencias de audio
+        const audioJump = document.getElementById('snd-jump');
+        const audioTurbo = document.getElementById('snd-turbo');
+        const audioOver = document.getElementById('snd-over');
+
+        let posX, posY, velX, velY, gravity = 0.4;
+        let isPlaying = false;
+        let score = 0;
+        let highScore = localStorage.getItem('neonRecord') || 0;
+        let platforms = [];
+        let keys = {};
+
+        txtRecordUI.innerText = "RÉCORD: " + highScore;
+        document.getElementById('high-score-init').innerText = "MEJOR: " + highScore;
+
+        function addPlatform(x, y) {
+            const div = document.createElement('div');
+            div.className = 'plataforma';
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+            container.appendChild(div);
+            platforms.push({ x, y, element: div });
+        }
+
+        function createPlatforms() {
+            document.querySelectorAll('.plataforma').forEach(p => p.remove());
+            platforms = [];
+            addPlatform(130, 480); 
+            for(let i = 1; i < 7; i++) {
+                addPlatform(Math.random() * 270, 550 - (i * 90));
+            }
+        }
+
+        function iniciarJuego() {
+            isPlaying = true;
+            score = 0; posX = 160; posY = 400; velX = 0; velY = 0;
+            txtScoreUI.innerText = "0";
+            pantallaInicio.classList.add('oculto');
+            pantallaGameOver.classList.add('oculto');
+            createPlatforms();
+            update();
+        }
+
+        function update() {
+            if(!isPlaying) return;
+
+            if(keys['KeyA'] || keys['a']) {
+                velX = -5;
+                player.style.transform = "scaleX(-1)";
+            } else if(keys['KeyD'] || keys['d']) {
+                velX = 5;
+                player.style.transform = "scaleX(1)";
+            } else {
+                velX *= 0.8;
+            }
+
+            posX += velX;
+            if(posX > 350) posX = -30;
+            if(posX < -30) posX = 350;
+
+            velY += gravity;
+            posY += velY;
+
+            if(velY > 0) {
+                platforms.forEach(p => {
+                    if(posX + 30 > p.x && posX < p.x + 75 && 
+                       posY + 35 > p.y && posY + 35 < p.y + 10) {
+                        
+                        if(keys['Space'] || keys[' ']) {
+                            velY = -13; 
+                            fuego.style.display = 'block';
+                            fuego.style.animation = 'flama 0.1s infinite';
+                            
+                            // Sonido Turbo
+                            audioTurbo.currentTime = 0;
+                            audioTurbo.play();
+
+                            setTimeout(() => { fuego.style.display = 'none'; }, 300);
+                        } else {
+                            velY = -4; 
+                            // Sonido Salto Normal
+                            audioJump.currentTime = 0;
+                            audioJump.volume = 0.5; // Un poco más suave
+                            audioJump.play();
+                        }
+                    }
+                });
+            }
+
+            if(posY < 250) {
+                let diff = 250 - posY;
+                posY = 250;
+                score += Math.floor(diff/5);
+                txtScoreUI.innerText = score;
+                platforms.forEach(p => {
+                    p.y += diff;
+                    p.element.style.top = p.y + 'px';
+                    if(p.y > 550) {
+                        p.y = 0; p.x = Math.random() * 270;
+                        p.element.style.left = p.x + 'px';
+                    }
+                });
+            }
+
+            if(posY > 550) {
+                activarGameOver();
+                return;
+            }
+
+            player.style.left = posX + 'px';
+            player.style.top = posY + 'px';
+            requestAnimationFrame(update);
+        }
+
+        function activarGameOver() {
+            isPlaying = false;
+            
+            // Sonido Game Over
+            audioOver.play();
+
+            if(score > highScore) {
+                highScore = score;
+                localStorage.setItem('neonRecord', highScore);
+                txtRecordUI.innerText = "RÉCORD: " + highScore;
+            }
+            txtScoreFinal.innerText = score;
+            txtRecordFinal.innerText = highScore;
+            pantallaGameOver.classList.remove('oculto');
+        }
+
+        btnStart.onclick = iniciarJuego;
+        btnReiniciar.onclick = iniciarJuego;
+
+        window.addEventListener('keydown', e => { keys[e.code || e.key] = true; });
+        window.addEventListener('keyup', e => { keys[e.code || e.key] = false; });
+    </script>
+</body>
+</html>
